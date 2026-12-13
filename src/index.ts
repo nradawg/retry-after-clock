@@ -17,3 +17,4 @@ export {
   planRetry,
 } from './plan.js';
 export { type WaitOptions, waitFor } from './wait.js';
+export { headersFrom, planRetryFrom } from './from.js';

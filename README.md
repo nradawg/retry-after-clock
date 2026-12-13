@@ -36,6 +36,24 @@ if (response.status === 429 || response.status === 503) {
 }
 ```
 
+## Passing a response or a thrown error
+
+`planRetry` takes headers. `planRetryFrom` takes whatever the failed call handed back and finds the headers itself:
+
+```ts
+import { planRetryFrom, waitFor } from 'retry-after-clock';
+
+try {
+  return await client.call(request);          // any SDK or fetch wrapper
+} catch (error) {
+  const plan = planRetryFrom(error, { attempt });
+  if (plan === null) return myOwnBackoff(attempt);   // no response, or no Retry-After
+  await waitFor(plan, { signal });
+}
+```
+
+It accepts a fetch `Response` or `Headers`, a plain header record, an object with `headers`, an object with `response.headers`, and an `Error` whose `cause` is one of those. The lookup is by shape only: no SDK is imported and no provider specific header name is read. `headersFrom(input)` returns the headers on their own, so a caller can read its provider's rate limit headers with `readHeader(headers, name)` using names taken from that provider's documentation.
+
 ## The obvious version computes the wait in the wrong frame
 
 `Retry-After` has two forms. The integer form is fine:
@@ -162,7 +180,7 @@ Refused, each with a message that says what to do about it:
 
 ```bash
 npm install
-npm test   # 99 tests: clock skew, response age, herd dispersion, malformed headers, monotonic deadlines
+npm test   # 112 tests: clock skew, response age, herd dispersion, malformed headers, monotonic deadlines
 ```
 
 Several tests carry the naive implementation alongside the real one and assert that it fails: that a client forty seconds fast computes a wait of zero from the same headers, that `Date.parse('2000')` lands in the past, and that five thousand clients honouring `Retry-After: 30` exactly all return in a single millisecond.
